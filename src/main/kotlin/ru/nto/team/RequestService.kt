@@ -20,9 +20,8 @@ class RequestService(
 
     private fun normalizeText(input: String?): String? {
         if (input == null) return null
-        return input.trim().replace(Regex("\\s+"), " ").ifEmpty { null }
+        return input.trim().ifEmpty { null }
     }
-
     private fun getStaffByCode(code: String): Staff {
         if (!codeRegex.matches(code)) {
             throw ApiException(HttpStatus.BAD_REQUEST, mapOf("error" to "Invalid code format"))
@@ -84,12 +83,15 @@ class RequestService(
         val nowStored = nowPrecise.truncatedTo(ChronoUnit.SECONDS)
 
         // 3. Валидация дат
+        // 3. Валидация дат
         var validFromDate: LocalDateTime? = null
         if (dto.validFrom == null) {
             errors["validFrom"] = "Required"
         } else {
             try {
                 validFromDate = LocalDateTime.parse(dto.validFrom, dateFormatter)
+                // Сравниваем с точным временем (с долями секунды).
+                // Если validFrom < now -> ошибка. Если == -> допустимо.
                 if (validFromDate.isBefore(nowPrecise)) {
                     errors["validFrom"] = "Must be in the future"
                 }
@@ -104,7 +106,8 @@ class RequestService(
         } else {
             try {
                 validToDate = LocalDateTime.parse(dto.validTo, dateFormatter)
-                if (validFromDate != null) {
+                // Проверяем только если обе даты успешно распарсились
+                if (validFromDate != null && validToDate != null) {
                     if (!validToDate.isAfter(validFromDate)) {
                         errors["validTo"] = "Must be after validFrom"
                     } else if (validToDate.toLocalDate() != validFromDate.toLocalDate()) {
