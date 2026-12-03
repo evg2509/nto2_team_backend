@@ -1,14 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="AutoImportSettings">
-    <option name="autoReloadType" value="SELECTIVE" />
+    <option name="autoReloadType" value="NONE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="a4ef3296-635b-4518-b9dd-da2848fd9af4" name="Changes" comment="" />
+    <list default="true" id="a4ef3296-635b-4518-b9dd-da2848fd9af4" name="Changes" comment="">
+      <change afterPath="$PROJECT_DIR$/local.properties" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/gradle.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/gradle.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/misc.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/misc.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/kotlin/ru/nto/team/RequestBodies.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/ru/nto/team/RequestBodies.kt" afterDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
     <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="ClangdSettings">
+    <option name="formatViaClangd" value="false" />
   </component>
   <component name="ExternalProjectsData">
     <projectState path="$PROJECT_DIR$">
@@ -43,6 +51,18 @@
   <component name="Git.Settings">
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
   </component>
+  <component name="GitHubPullRequestSearchHistory"><![CDATA[{
+  "lastFilter": {
+    "state": "OPEN",
+    "assignee": "evg2509"
+  }
+}]]></component>
+  <component name="GithubPullRequestsUISettings"><![CDATA[{
+  "selectedUrlAndAccountId": {
+    "url": "https://github.com/evg2509/nto2_team_backend.git",
+    "accountId": "2eb22f4b-d79b-4590-a17d-25fc5e674ff1"
+  }
+}]]></component>
   <component name="GradleModuleStateConfig" initialized="true">
     <option name="configPaths">
       <map>
@@ -62,24 +82,29 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent">{
-  &quot;keyToString&quot;: {
-    &quot;Gradle.Build nto2_team_backend.executor&quot;: &quot;Run&quot;,
-    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
-    &quot;Spring Boot Application.ApplicationKt.executor&quot;: &quot;Run&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;main&quot;,
-    &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;,
-    &quot;kotlin-language-version-configured&quot;: &quot;true&quot;,
-    &quot;last_opened_file_path&quot;: &quot;C:/Users/rozal/Desktop/nto2_team_backend&quot;,
-    &quot;project.structure.last.edited&quot;: &quot;Project&quot;,
-    &quot;project.structure.proportion&quot;: &quot;0.15&quot;,
-    &quot;project.structure.side.proportion&quot;: &quot;0.0&quot;,
-    &quot;ru.openide.aiforopenide.acp.agentSession.8:OpenCode|19:ses_1795186443740_0|40:C:\\Users\\rozal\\Desktop\\nto2_team_backend&quot;: &quot;ses_e068cae7affejWwzYZDyBWf396&quot;,
-    &quot;ru.openide.aiforopenide.acp.agentSession.8:OpenCode|19:ses_1795282357931_0|40:C:\\Users\\rozal\\Desktop\\nto2_team_backend&quot;: &quot;ses_e00d51cf0ffeasnQ4fMhfKJiMT&quot;
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "CidrDebugProfileConversion": "true",
+    "Gradle.Build nto2_team_backend.executor": "Run",
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.cidr.known.project.marker": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "RunOnceActivity.readMode.enableVisualFormatting": "true",
+    "Spring Boot Application.ApplicationKt.executor": "Run",
+    "cf.first.check.clang-format": "false",
+    "cidr.known.project.marker": "true",
+    "git-widget-placeholder": "main",
+    "ignore.virus.scanning.warn.message": "true",
+    "kotlin-language-version-configured": "true",
+    "last_opened_file_path": "C:/Users/rozal/Desktop/nto2_team_backend",
+    "project.structure.last.edited": "Project",
+    "project.structure.proportion": "0.15",
+    "project.structure.side.proportion": "0.0",
+    "ru.openide.aiforopenide.acp.agentSession.8:OpenCode|19:ses_1795186443740_0|40:C:\\Users\\rozal\\Desktop\\nto2_team_backend": "ses_e068cae7affejWwzYZDyBWf396",
+    "ru.openide.aiforopenide.acp.agentSession.8:OpenCode|19:ses_1795282357931_0|40:C:\\Users\\rozal\\Desktop\\nto2_team_backend": "ses_e00d51cf0ffeasnQ4fMhfKJiMT"
   }
-}</component>
+}]]></component>
   <component name="RunManager">
     <configuration name="ApplicationKt" type="AmplicodeSpringBootApplication" nameIsGenerated="true">
       <option name="ALTERNATIVE_JRE_PATH" value="temurin-17" />

@@ -1,5 +1,9 @@
 package ru.nto.team
 
+data class AdminDecisionDto(
+    val status: String?,
+    val comment: String?
+)
 data class RequestCreateDto(
     val fullName: String?,
     val phone: String?,
@@ -9,7 +13,3 @@ data class RequestCreateDto(
     val validTo: String?
 )
 
-data class AdminDecisionDto(
-    val status: String?,
-    val comment: String?
-)
