@@ -20,7 +20,7 @@ class RequestService(
 
     private fun normalizeText(input: String?): String? {
         if (input == null) return null
-        return input.trim().ifEmpty { null }
+        return input.trim().replace(Regex("\\s+"), " ").ifEmpty { null }
     }
 
     private fun getStaffByCode(code: String): Staff {
@@ -65,6 +65,7 @@ class RequestService(
         val staff = getStaffByCode(code)
         val errors = mutableMapOf<String, String>()
 
+        // 1. Текстовые поля: trim + схлопывание пробелов
         val fullName = normalizeText(dto.fullName) ?: ""
         if (fullName.length !in 5..150) errors["fullName"] = "Invalid length"
 
@@ -78,8 +79,11 @@ class RequestService(
             if (it.length > 150) errors["organization"] = "Too long"
         }
 
+        // 2. Время: берем один раз, чтобы createdAt/updatedAt были одинаковыми
         val nowPrecise = LocalDateTime.now(clock)
+        val nowStored = nowPrecise.truncatedTo(ChronoUnit.SECONDS)
 
+        // 3. Валидация дат
         var validFromDate: LocalDateTime? = null
         if (dto.validFrom == null) {
             errors["validFrom"] = "Required"
@@ -100,20 +104,24 @@ class RequestService(
         } else {
             try {
                 validToDate = LocalDateTime.parse(dto.validTo, dateFormatter)
-                if (validFromDate != null && !validToDate.isAfter(validFromDate)) {
-                    errors["validTo"] = "Must be after validFrom"
-                } else if (validFromDate != null && validToDate.toLocalDate() != validFromDate.toLocalDate()) {
-                    errors["validTo"] = "Must be same day"
+                if (validFromDate != null) {
+                    if (!validToDate.isAfter(validFromDate)) {
+                        errors["validTo"] = "Must be after validFrom"
+                    } else if (validToDate.toLocalDate() != validFromDate.toLocalDate()) {
+                        errors["validTo"] = "Must be same day"
+                    }
                 }
             } catch (_: Exception) {
                 errors["validTo"] = "Invalid date format"
             }
         }
 
+        // 4. Если есть ошибки - сразу выходим
         if (errors.isNotEmpty()) {
             throw ApiException(HttpStatus.BAD_REQUEST, mapOf("errors" to errors))
         }
 
+        // 5. Проверка дубликатов
         val safeValidFrom = validFromDate ?: throw IllegalStateException("validFrom is null")
         val safeValidTo = validToDate ?: throw IllegalStateException("validTo is null")
 
@@ -122,8 +130,7 @@ class RequestService(
             throw ApiException(HttpStatus.CONFLICT, mapOf("error" to "Duplicate request"))
         }
 
-        val nowStored = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS)
-
+        // 6. Сохранение
         val req = PassRequest(
             host = staff,
             fullName = fullName,
