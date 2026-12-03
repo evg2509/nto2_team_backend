@@ -190,7 +190,7 @@ class RequestService(
             throw ApiException(HttpStatus.CONFLICT, mapOf("error" to "Invalid status transition"))
         }
 
-        req.status = targetStatus!!
+        req.status = targetStatus ?: throw IllegalStateException("targetStatus is null")
         req.comment = if (targetStatus == RequestStatus.REJECTED) commentNormalized else null
         req.updatedAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS)
         requestRepository.save(req)
