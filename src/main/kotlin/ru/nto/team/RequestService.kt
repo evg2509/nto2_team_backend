@@ -16,6 +16,12 @@ class RequestService(
 ) {
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss")
     private val codeRegex = Regex("^[A-Za-z0-9]{4}$")
+    private val phoneRegex = Regex("^\\+7\\d{10}$")
+
+    private fun normalizeText(input: String?): String? {
+        if (input == null) return null
+        return input.trim().ifEmpty { null }
+    }
 
     private fun getStaffByCode(code: String): Staff {
         if (!codeRegex.matches(code)) {
@@ -35,7 +41,7 @@ class RequestService(
         val requests = if (statusStr != null) {
             val status = try {
                 RequestStatus.valueOf(statusStr)
-            } catch (e: IllegalArgumentException) {
+            } catch (_: IllegalArgumentException) {
                 throw ApiException(HttpStatus.BAD_REQUEST, mapOf("error" to "Invalid status"))
             }
             requestRepository.findByHostAndStatusOrderByValidFromAscIdAsc(staff, status)
@@ -59,61 +65,77 @@ class RequestService(
         val staff = getStaffByCode(code)
         val errors = mutableMapOf<String, String>()
 
-        val fullName = dto.fullName?.trim() ?: ""
+        val fullName = normalizeText(dto.fullName) ?: ""
         if (fullName.length !in 5..150) errors["fullName"] = "Invalid length"
 
         val phone = dto.phone?.trim() ?: ""
-        if (!phone.matches(Regex("^\\+7\\d{10}$"))) errors["phone"] = "Invalid phone format"
+        if (!phoneRegex.matches(phone)) errors["phone"] = "Invalid phone format"
 
-        val purpose = dto.purpose?.trim() ?: ""
+        val purpose = normalizeText(dto.purpose) ?: ""
         if (purpose.length !in 5..200) errors["purpose"] = "Invalid length"
 
-        val orgRaw = dto.organization?.trim()
-        val organization = if (orgRaw.isNullOrEmpty()) null else {
-            if (orgRaw.length > 150) errors["organization"] = "Too long"
-            orgRaw
+        val organization = normalizeText(dto.organization)?.also {
+            if (it.length > 150) errors["organization"] = "Too long"
         }
+
+        val nowPrecise = LocalDateTime.now(clock)
 
         var validFromDate: LocalDateTime? = null
-        var validToDate: LocalDateTime? = null
-
-        try {
-            validFromDate = LocalDateTime.parse(dto.validFrom, dateFormatter)
-            val now = LocalDateTime.now(clock)
-            if (validFromDate.isBefore(now)) {
-                errors["validFrom"] = "Must be in the future"
+        if (dto.validFrom == null) {
+            errors["validFrom"] = "Required"
+        } else {
+            try {
+                validFromDate = LocalDateTime.parse(dto.validFrom, dateFormatter)
+                if (validFromDate.isBefore(nowPrecise)) {
+                    errors["validFrom"] = "Must be in the future"
+                }
+            } catch (_: Exception) {
+                errors["validFrom"] = "Invalid date format"
             }
-        } catch (e: Exception) {
-            errors["validFrom"] = "Invalid date format"
         }
 
-        try {
-            validToDate = LocalDateTime.parse(dto.validTo, dateFormatter)
-            if (validFromDate != null) {
-                if (!validToDate.isAfter(validFromDate)) {
+        var validToDate: LocalDateTime? = null
+        if (dto.validTo == null) {
+            errors["validTo"] = "Required"
+        } else {
+            try {
+                validToDate = LocalDateTime.parse(dto.validTo, dateFormatter)
+                if (validFromDate != null && !validToDate.isAfter(validFromDate)) {
                     errors["validTo"] = "Must be after validFrom"
-                } else if (validToDate.toLocalDate() != validFromDate.toLocalDate()) {
+                } else if (validFromDate != null && validToDate.toLocalDate() != validFromDate.toLocalDate()) {
                     errors["validTo"] = "Must be same day"
                 }
+            } catch (_: Exception) {
+                errors["validTo"] = "Invalid date format"
             }
-        } catch (e: Exception) {
-            errors["validTo"] = "Invalid date format"
         }
 
         if (errors.isNotEmpty()) {
             throw ApiException(HttpStatus.BAD_REQUEST, mapOf("errors" to errors))
         }
 
-        val duplicates = requestRepository.findDuplicates(staff, phone, validFromDate!!, validToDate!!)
+        val safeValidFrom = validFromDate ?: throw IllegalStateException("validFrom is null")
+        val safeValidTo = validToDate ?: throw IllegalStateException("validTo is null")
+
+        val duplicates = requestRepository.findDuplicates(staff, phone, safeValidFrom, safeValidTo)
         if (duplicates.isNotEmpty()) {
             throw ApiException(HttpStatus.CONFLICT, mapOf("error" to "Duplicate request"))
         }
 
-        val now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS)
+        val nowStored = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS)
+
         val req = PassRequest(
-            host = staff, fullName = fullName, phone = phone, organization = organization,
-            purpose = purpose, validFrom = validFromDate, validTo = validToDate,
-            status = RequestStatus.PENDING, comment = null, createdAt = now, updatedAt = now
+            host = staff,
+            fullName = fullName,
+            phone = phone,
+            organization = organization,
+            purpose = purpose,
+            validFrom = safeValidFrom,
+            validTo = safeValidTo,
+            status = RequestStatus.PENDING,
+            comment = null,
+            createdAt = nowStored,
+            updatedAt = nowStored
         )
         requestRepository.save(req)
         return req.toDetailsDto()
@@ -138,41 +160,45 @@ class RequestService(
     @Transactional
     fun adminUpdateStatus(id: Long, dto: AdminDecisionDto): RequestDetailsDto {
         val req = requestRepository.findById(id).orElseThrow {
-            throw ApiException(HttpStatus.NOT_FOUND, mapOf("error" to "Request not found"))
+            ApiException(HttpStatus.NOT_FOUND, mapOf("error" to "Request not found"))
+        }
+
+        val errors = mutableMapOf<String, String>()
+
+        val statusRaw = dto.status?.trim()
+        val targetStatus: RequestStatus? = when (statusRaw) {
+            "APPROVED" -> RequestStatus.APPROVED
+            "REJECTED" -> RequestStatus.REJECTED
+            else -> {
+                errors["status"] = "Invalid status"
+                null
+            }
+        }
+
+        val commentNormalized = normalizeText(dto.comment)
+        if (targetStatus == RequestStatus.REJECTED) {
+            if (commentNormalized == null || commentNormalized.length !in 1..500) {
+                errors["comment"] = "Comment required (1-500 chars)"
+            }
+        }
+
+        if (errors.isNotEmpty()) {
+            throw ApiException(HttpStatus.BAD_REQUEST, mapOf("errors" to errors))
         }
 
         if (req.status != RequestStatus.PENDING) {
             throw ApiException(HttpStatus.CONFLICT, mapOf("error" to "Invalid status transition"))
         }
 
-        val targetStatusStr = dto.status?.trim()
-        val targetStatus = try {
-            RequestStatus.valueOf(targetStatusStr ?: "")
-        } catch (e: Exception) {
-            throw ApiException(HttpStatus.BAD_REQUEST, mapOf("errors" to mapOf("status" to "Invalid status")))
-        }
-
-        if (targetStatus !in listOf(RequestStatus.APPROVED, RequestStatus.REJECTED)) {
-            throw ApiException(HttpStatus.BAD_REQUEST, mapOf("errors" to mapOf("status" to "Invalid target status")))
-        }
-
-        if (targetStatus == RequestStatus.REJECTED) {
-            val comment = dto.comment?.trim() ?: ""
-            if (comment.length !in 1..500) {
-                throw ApiException(HttpStatus.BAD_REQUEST, mapOf("errors" to mapOf("comment" to "Comment required (1-500 chars)")))
-            }
-            req.comment = comment
-        } else {
-            req.comment = null
-        }
-
-        req.status = targetStatus
+        req.status = targetStatus!!
+        req.comment = if (targetStatus == RequestStatus.REJECTED) commentNormalized else null
         req.updatedAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS)
         requestRepository.save(req)
         return req.toDetailsDto()
     }
 
     private fun PassRequest.toDetailsDto() = RequestDetailsDto(
-        id, fullName, phone, organization, purpose, validFrom, validTo, status, comment, createdAt, updatedAt
+        id, fullName, phone, organization, purpose,
+        validFrom, validTo, status, comment, createdAt, updatedAt
     )
 }

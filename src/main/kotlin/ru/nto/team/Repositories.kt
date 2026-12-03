@@ -25,7 +25,7 @@ interface PassRequestRepository : JpaRepository<PassRequest, Long> {
     fun findDuplicates(
         @Param("host") host: Staff,
         @Param("phone") phone: String,
-        @Param("newFrom") newFrom: LocalDateTime,
+        @Param("newFrom") newFrom: LocalDateTime?,
         @Param("newTo") newTo: LocalDateTime
     ): List<PassRequest>
 }
