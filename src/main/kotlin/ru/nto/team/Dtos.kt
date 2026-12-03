@@ -1,7 +1,5 @@
 package ru.nto.team
 
-package ru.nto.team
-
 import com.fasterxml.jackson.annotation.JsonFormat
 import java.time.LocalDateTime
 
