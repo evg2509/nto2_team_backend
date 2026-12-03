@@ -1,3 +1,0 @@
-package ru.nto.team
-
-
