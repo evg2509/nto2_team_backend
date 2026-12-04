@@ -70,13 +70,7 @@ class RequestService(
         val fullName = normalizeText(dto.fullName) ?: ""
         if (fullName.length !in 5..150) errors["fullName"] = "Invalid length"
 
-        val rawPhone = dto.phone?.trim() ?: ""
-        val digitsOnly = rawPhone.replace(Regex("[^0-9]"), "")
-        val phone = when {
-            digitsOnly.length == 11 && digitsOnly.startsWith("8") -> "+7" + digitsOnly.substring(1)
-            digitsOnly.length == 11 && digitsOnly.startsWith("7") -> "+" + digitsOnly
-            else -> rawPhone
-        }
+        val phone = dto.phone?.trim() ?: ""
         if (!phoneRegex.matches(phone)) errors["phone"] = "Invalid phone format"
 
         val purpose = normalizeText(dto.purpose) ?: ""
