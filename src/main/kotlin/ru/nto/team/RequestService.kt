@@ -20,7 +20,7 @@ class RequestService(
 
     private fun normalizeText(input: String?): String? {
         if (input == null) return null
-        return input.trim().replace(Regex("\\s+"), " ").ifEmpty { null }
+        return input.trim().ifEmpty { null }
     }
     private fun getStaffByCode(code: String): Staff {
         if (!codeRegex.matches(code)) {
@@ -68,9 +68,14 @@ class RequestService(
         val fullName = normalizeText(dto.fullName) ?: ""
         if (fullName.length !in 5..150) errors["fullName"] = "Invalid length"
 
-        val phone = dto.phone?.trim() ?: ""
+        val rawPhone = dto.phone?.trim() ?: ""
+        val digitsOnly = rawPhone.replace(Regex("[^0-9]"), "")
+        val phone = when {
+            digitsOnly.length == 11 && digitsOnly.startsWith("8") -> "+7" + digitsOnly.substring(1)
+            digitsOnly.length == 11 && digitsOnly.startsWith("7") -> "+" + digitsOnly
+            else -> rawPhone
+        }
         if (!phoneRegex.matches(phone)) errors["phone"] = "Invalid phone format"
-
         val purpose = normalizeText(dto.purpose) ?: ""
         if (purpose.length !in 5..200) errors["purpose"] = "Invalid length"
 
@@ -90,8 +95,6 @@ class RequestService(
         } else {
             try {
                 validFromDate = LocalDateTime.parse(dto.validFrom, dateFormatter)
-                // Сравниваем с точным временем (с долями секунды).
-                // Если validFrom < now -> ошибка. Если == -> допустимо.
                 if (validFromDate.isBefore(nowPrecise)) {
                     errors["validFrom"] = "Must be in the future"
                 }
@@ -106,7 +109,7 @@ class RequestService(
         } else {
             try {
                 validToDate = LocalDateTime.parse(dto.validTo, dateFormatter)
-                // Проверяем только если обе даты успешно распарсились
+                // Проверяем validTo ВСЕГДА, если он распарсился
                 if (validFromDate != null && validToDate != null) {
                     if (validToDate.toLocalDate() != validFromDate.toLocalDate()) {
                         errors["validTo"] = "Must be same day"
