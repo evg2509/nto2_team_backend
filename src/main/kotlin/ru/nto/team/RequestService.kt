@@ -18,10 +18,18 @@ class RequestService(
     private val codeRegex = Regex("^[A-Za-z0-9]{4}$")
     private val phoneRegex = Regex("^\\+7\\d{10}$")
 
+    // Обычный trim (для organization, comment)
     private fun normalizeText(input: String?): String? {
         if (input == null) return null
         return input.trim().ifEmpty { null }
     }
+
+    // Trim + схлопывание внутренних пробелов (для fullName, purpose)
+    private fun normalizeTextCollapse(input: String?): String? {
+        if (input == null) return null
+        return input.trim().replace(Regex("\\s+"), " ").ifEmpty { null }
+    }
+
     private fun getStaffByCode(code: String): Staff {
         if (!codeRegex.matches(code)) {
             throw ApiException(HttpStatus.BAD_REQUEST, mapOf("error" to "Invalid code format"))
@@ -64,24 +72,24 @@ class RequestService(
         val staff = getStaffByCode(code)
         val errors = mutableMapOf<String, String>()
 
-        // 1. Текстовые поля: trim + схлопывание пробелов
-        val fullName = normalizeText(dto.fullName) ?: ""
+        // 1. Текстовые поля
+        val fullName = normalizeTextCollapse(dto.fullName) ?: ""
         if (fullName.length !in 5..150) errors["fullName"] = "Invalid length"
 
         val phone = dto.phone?.trim() ?: ""
         if (!phoneRegex.matches(phone)) errors["phone"] = "Invalid phone format"
-        val purpose = normalizeText(dto.purpose) ?: ""
+
+        val purpose = normalizeTextCollapse(dto.purpose) ?: ""
         if (purpose.length !in 5..200) errors["purpose"] = "Invalid length"
 
         val organization = normalizeText(dto.organization)?.also {
             if (it.length > 150) errors["organization"] = "Too long"
         }
 
-        // 2. Время: берем один раз, чтобы createdAt/updatedAt были одинаковыми
+        // 2. Время
         val nowPrecise = LocalDateTime.now(clock)
         val nowStored = nowPrecise.truncatedTo(ChronoUnit.SECONDS)
 
-        // 3. Валидация дат
         // 3. Валидация дат
         var validFromDate: LocalDateTime? = null
         if (dto.validFrom == null) {
@@ -103,12 +111,12 @@ class RequestService(
         } else {
             try {
                 validToDate = LocalDateTime.parse(dto.validTo, dateFormatter)
-                // Проверяем validTo ВСЕГДА, если он распарсился
                 if (validFromDate != null && validToDate != null) {
-                    if (validToDate.toLocalDate() != validFromDate.toLocalDate()) {
-                        errors["validTo"] = "Must be same day"
-                    } else if (!validToDate.isAfter(validFromDate)) {
+                    // Сначала проверяем, что validTo позже validFrom
+                    if (!validToDate.isAfter(validFromDate)) {
                         errors["validTo"] = "Must be after validFrom"
+                    } else if (validToDate.toLocalDate() != validFromDate.toLocalDate()) {
+                        errors["validTo"] = "Must be same day"
                     }
                 }
             } catch (_: Exception) {
@@ -116,7 +124,7 @@ class RequestService(
             }
         }
 
-        // 4. Если есть ошибки - сразу выходим
+        // 4. Если есть ошибки - выходим
         if (errors.isNotEmpty()) {
             throw ApiException(HttpStatus.BAD_REQUEST, mapOf("errors" to errors))
         }
