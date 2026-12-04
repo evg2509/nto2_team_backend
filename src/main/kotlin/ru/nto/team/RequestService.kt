@@ -5,7 +5,9 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
 import java.time.temporal.ChronoUnit
 
 @Service
@@ -14,15 +16,26 @@ class RequestService(
     private val requestRepository: PassRequestRepository,
     private val clock: Clock
 ) {
-    private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss")
-    private val codeRegex = Regex("^[A-Za-z0-9]{4}$")
-    private val phoneRegex = Regex("^\\+7\\d{10}$")
+    private val dateFormatter = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss")
+        .withResolverStyle(ResolverStyle.STRICT)
 
-    // Обычный trim (для fullName, purpose, organization, comment)
+    private val codeRegex = Regex("^[A-Za-z0-9]{4}$")
+    private val phoneRegex = Regex("^\\+7[0-9]{10}$")
+    private val moscowZone = ZoneId.of("Europe/Moscow")
+
+    // Удаляет ТОЛЬКО обычный пробел ' ' (не \t, \n, \r).
+    private fun trimSpaces(input: String?): String? {
+        if (input == null) return null
+        return input.trim(' ')
+    }
+
+    // Trim только пробелы + пустое → null
     private fun normalizeText(input: String?): String? {
         if (input == null) return null
-        return input.trim().ifEmpty { null }
+        return input.trim(' ').ifEmpty { null }
     }
+
+    private fun lengthCp(s: String): Int = s.codePointCount(0, s.length)
 
     private fun getStaffByCode(code: String): Staff {
         if (!codeRegex.matches(code)) {
@@ -66,33 +79,34 @@ class RequestService(
         val staff = getStaffByCode(code)
         val errors = mutableMapOf<String, String>()
 
-        // 1. Текстовые поля
+        // 1. Текстовые поля — trim(' ') везде
         val fullName = normalizeText(dto.fullName) ?: ""
-        if (fullName.length !in 5..150) errors["fullName"] = "Invalid length"
+        if (lengthCp(fullName) !in 5..150) errors["fullName"] = "Invalid length"
 
-        val phone = dto.phone?.trim() ?: ""
+        val phone = dto.phone?.trim(' ') ?: ""
         if (!phoneRegex.matches(phone)) errors["phone"] = "Invalid phone format"
 
         val purpose = normalizeText(dto.purpose) ?: ""
-        if (purpose.length !in 5..200) errors["purpose"] = "Invalid length"
+        if (lengthCp(purpose) !in 5..200) errors["purpose"] = "Invalid length"
 
         val organization = normalizeText(dto.organization)?.also {
-            if (it.length > 150) errors["organization"] = "Too long"
+            if (lengthCp(it) > 150) errors["organization"] = "Too long"
         }
 
-        // 2. Время
-        val nowPrecise = LocalDateTime.now(clock)
+        // 2. Время (Europe/Moscow)
+        val nowPrecise = LocalDateTime.now(clock.withZone(moscowZone))
         val nowStored = nowPrecise.truncatedTo(ChronoUnit.SECONDS)
-        val nowCompare = nowPrecise.truncatedTo(ChronoUnit.SECONDS)
 
-        // 3. Валидация дат
+        // 3. Даты — trim(' ')
         var validFromDate: LocalDateTime? = null
-        if (dto.validFrom == null) {
+        val validFromRaw = dto.validFrom?.trim(' ')
+        if (validFromRaw.isNullOrEmpty()) {
             errors["validFrom"] = "Required"
         } else {
             try {
-                validFromDate = LocalDateTime.parse(dto.validFrom, dateFormatter)
-                if (validFromDate.isBefore(nowCompare)) {
+                val parsedFrom = LocalDateTime.parse(validFromRaw, dateFormatter)
+                validFromDate = parsedFrom
+                if (parsedFrom.isBefore(nowPrecise)) {
                     errors["validFrom"] = "Must be in the future"
                 }
             } catch (_: Exception) {
@@ -101,15 +115,17 @@ class RequestService(
         }
 
         var validToDate: LocalDateTime? = null
-        if (dto.validTo == null) {
+        val validToRaw = dto.validTo?.trim(' ')
+        if (validToRaw.isNullOrEmpty()) {
             errors["validTo"] = "Required"
         } else {
             try {
-                validToDate = LocalDateTime.parse(dto.validTo, dateFormatter)
-                if (validFromDate != null && validToDate != null) {
-                    if (!validToDate.isAfter(validFromDate)) {
+                val parsedTo = LocalDateTime.parse(validToRaw, dateFormatter)
+                validToDate = parsedTo
+                if (validFromDate != null) {
+                    if (!parsedTo.isAfter(validFromDate)) {
                         errors["validTo"] = "Must be after validFrom"
-                    } else if (validToDate.toLocalDate() != validFromDate.toLocalDate()) {
+                    } else if (parsedTo.toLocalDate() != validFromDate.toLocalDate()) {
                         errors["validTo"] = "Must be same day"
                     }
                 }
@@ -118,12 +134,10 @@ class RequestService(
             }
         }
 
-        // 4. Если есть ошибки - выходим
         if (errors.isNotEmpty()) {
             throw ApiException(HttpStatus.BAD_REQUEST, mapOf("errors" to errors))
         }
 
-        // 5. Проверка дубликатов
         val safeValidFrom = validFromDate ?: throw IllegalStateException("validFrom is null")
         val safeValidTo = validToDate ?: throw IllegalStateException("validTo is null")
 
@@ -132,7 +146,6 @@ class RequestService(
             throw ApiException(HttpStatus.CONFLICT, mapOf("error" to "Duplicate request"))
         }
 
-        // 6. Сохранение
         val req = PassRequest(
             host = staff,
             fullName = fullName,
@@ -161,7 +174,7 @@ class RequestService(
         }
 
         req.status = RequestStatus.CANCELLED
-        req.updatedAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS)
+        req.updatedAt = LocalDateTime.now(clock.withZone(moscowZone)).truncatedTo(ChronoUnit.SECONDS)
         requestRepository.save(req)
         return req.toDetailsDto()
     }
@@ -174,7 +187,7 @@ class RequestService(
 
         val errors = mutableMapOf<String, String>()
 
-        val statusRaw = dto.status?.trim()
+        val statusRaw = dto.status?.trim(' ')
         val targetStatus: RequestStatus? = when (statusRaw) {
             "APPROVED" -> RequestStatus.APPROVED
             "REJECTED" -> RequestStatus.REJECTED
@@ -186,7 +199,7 @@ class RequestService(
 
         val commentNormalized = normalizeText(dto.comment)
         if (targetStatus == RequestStatus.REJECTED) {
-            if (commentNormalized == null || commentNormalized.length !in 1..500) {
+            if (commentNormalized == null || lengthCp(commentNormalized) !in 1..500) {
                 errors["comment"] = "Comment required (1-500 chars)"
             }
         }
@@ -201,13 +214,22 @@ class RequestService(
 
         req.status = targetStatus ?: throw IllegalStateException("targetStatus is null")
         req.comment = if (targetStatus == RequestStatus.REJECTED) commentNormalized else null
-        req.updatedAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS)
+        req.updatedAt = LocalDateTime.now(clock.withZone(moscowZone)).truncatedTo(ChronoUnit.SECONDS)
         requestRepository.save(req)
         return req.toDetailsDto()
     }
 
     private fun PassRequest.toDetailsDto() = RequestDetailsDto(
-        id, fullName, phone, organization, purpose,
-        validFrom, validTo, status, comment, createdAt, updatedAt
+        id = id,
+        fullName = fullName,
+        phone = phone,
+        organization = organization,
+        purpose = purpose,
+        validFrom = validFrom,
+        validTo = validTo,
+        status = status,
+        comment = comment,
+        createdAt = createdAt,
+        updatedAt = updatedAt
     )
 }

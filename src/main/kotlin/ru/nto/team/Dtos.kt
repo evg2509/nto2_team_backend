@@ -5,19 +5,7 @@ import java.time.LocalDateTime
 
 data class ProfileDto(val name: String)
 
-data class RequestCreateDto(
-    val fullName: String?,
-    val phone: String?,
-    val organization: String?,
-    val purpose: String?,
-    val validFrom: String?,
-    val validTo: String?
-)
 
-data class AdminDecisionDto(
-    val status: String?,
-    val comment: String?
-)
 
 data class RequestListDto(
     val id: Long,
