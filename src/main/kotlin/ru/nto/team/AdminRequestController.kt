@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.*
 class AdminRequestController(private val service: RequestService) {
 
     @PatchMapping("/{id}")
-    fun updateStatus(@PathVariable id: Long, @RequestBody dto: AdminDecisionDto): RequestDetailsDto {
+    fun updateStatus(@PathVariable id: Long, @RequestBody dto: DecisionBody): RequestDetailsDto {
         return service.adminUpdateStatus(id, dto)
     }
 }

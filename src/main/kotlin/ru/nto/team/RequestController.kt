@@ -17,7 +17,7 @@ class RequestController(private val service: RequestService) {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    fun create(@PathVariable code: String, @RequestBody dto: RequestCreateDto): RequestDetailsDto =
+    fun create(@PathVariable code: String, @RequestBody dto: CreateRequestBody): RequestDetailsDto =
         service.createRequest(code, dto)
 
     @PostMapping("/{id}/cancel")

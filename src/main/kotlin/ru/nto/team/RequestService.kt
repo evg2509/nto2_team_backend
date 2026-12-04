@@ -75,7 +75,7 @@ class RequestService(
     }
 
     @Transactional
-    fun createRequest(code: String, dto: RequestCreateDto): RequestDetailsDto {
+    fun createRequest(code: String, dto: CreateRequestBody): RequestDetailsDto {
         val staff = getStaffByCode(code)
         val errors = mutableMapOf<String, String>()
 
@@ -180,7 +180,7 @@ class RequestService(
     }
 
     @Transactional
-    fun adminUpdateStatus(id: Long, dto: AdminDecisionDto): RequestDetailsDto {
+    fun adminUpdateStatus(id: Long, dto: DecisionBody): RequestDetailsDto {
         val req = requestRepository.findById(id).orElseThrow {
             ApiException(HttpStatus.NOT_FOUND, mapOf("error" to "Request not found"))
         }

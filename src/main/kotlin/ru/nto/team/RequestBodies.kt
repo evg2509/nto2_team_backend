@@ -1,15 +1,12 @@
 package ru.nto.team
 
-data class RequestCreateDto(
-    val fullName: String?,
-    val phone: String?,
-    val organization: String?,
-    val purpose: String?,
-    val validFrom: String?,
-    val validTo: String?
+data class CreateRequestBody(
+    val fullName: String? = null,
+    val phone: String? = null,
+    val organization: String? = null,
+    val purpose: String? = null,
+    val validFrom: String? = null,
+    val validTo: String? = null,
 )
 
-data class AdminDecisionDto(
-    val status: String?,
-    val comment: String?
-)
+data class DecisionBody(val status: String? = null, val comment: String? = null)
