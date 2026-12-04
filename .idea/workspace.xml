@@ -7,8 +7,6 @@
     <list default="true" id="a4ef3296-635b-4518-b9dd-da2848fd9af4" name="Changes" comment="">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/kotlin/ru/nto/team/RequestService.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/ru/nto/team/RequestService.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/kotlin/ru/nto/team/test_final.json" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/test_final.json" beforeDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />

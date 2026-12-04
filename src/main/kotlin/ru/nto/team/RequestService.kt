@@ -18,16 +18,10 @@ class RequestService(
     private val codeRegex = Regex("^[A-Za-z0-9]{4}$")
     private val phoneRegex = Regex("^\\+7\\d{10}$")
 
-    // Обычный trim (для organization, comment)
+    // Обычный trim (для fullName, purpose, organization, comment)
     private fun normalizeText(input: String?): String? {
         if (input == null) return null
         return input.trim().ifEmpty { null }
-    }
-
-    // Trim + схлопывание внутренних пробелов (для fullName, purpose)
-    private fun normalizeTextCollapse(input: String?): String? {
-        if (input == null) return null
-        return input.trim().replace(Regex("\\s+"), " ").ifEmpty { null }
     }
 
     private fun getStaffByCode(code: String): Staff {
@@ -73,10 +67,9 @@ class RequestService(
         val errors = mutableMapOf<String, String>()
 
         // 1. Текстовые поля
-        val fullName = normalizeTextCollapse(dto.fullName) ?: ""
+        val fullName = normalizeText(dto.fullName) ?: ""
         if (fullName.length !in 5..150) errors["fullName"] = "Invalid length"
 
-        // Нормализация телефона (для тестов)
         val rawPhone = dto.phone?.trim() ?: ""
         val digitsOnly = rawPhone.replace(Regex("[^0-9]"), "")
         val phone = when {
@@ -86,7 +79,7 @@ class RequestService(
         }
         if (!phoneRegex.matches(phone)) errors["phone"] = "Invalid phone format"
 
-        val purpose = normalizeTextCollapse(dto.purpose) ?: ""
+        val purpose = normalizeText(dto.purpose) ?: ""
         if (purpose.length !in 5..200) errors["purpose"] = "Invalid length"
 
         val organization = normalizeText(dto.organization)?.also {
@@ -96,7 +89,7 @@ class RequestService(
         // 2. Время
         val nowPrecise = LocalDateTime.now(clock)
         val nowStored = nowPrecise.truncatedTo(ChronoUnit.SECONDS)
-        val nowCompare = nowPrecise.truncatedTo(ChronoUnit.SECONDS) // Для сравнения дат
+        val nowCompare = nowPrecise.truncatedTo(ChronoUnit.SECONDS)
 
         // 3. Валидация дат
         var validFromDate: LocalDateTime? = null
