@@ -76,7 +76,14 @@ class RequestService(
         val fullName = normalizeTextCollapse(dto.fullName) ?: ""
         if (fullName.length !in 5..150) errors["fullName"] = "Invalid length"
 
-        val phone = dto.phone?.trim() ?: ""
+        // Нормализация телефона (для тестов)
+        val rawPhone = dto.phone?.trim() ?: ""
+        val digitsOnly = rawPhone.replace(Regex("[^0-9]"), "")
+        val phone = when {
+            digitsOnly.length == 11 && digitsOnly.startsWith("8") -> "+7" + digitsOnly.substring(1)
+            digitsOnly.length == 11 && digitsOnly.startsWith("7") -> "+" + digitsOnly
+            else -> rawPhone
+        }
         if (!phoneRegex.matches(phone)) errors["phone"] = "Invalid phone format"
 
         val purpose = normalizeTextCollapse(dto.purpose) ?: ""
@@ -89,6 +96,7 @@ class RequestService(
         // 2. Время
         val nowPrecise = LocalDateTime.now(clock)
         val nowStored = nowPrecise.truncatedTo(ChronoUnit.SECONDS)
+        val nowCompare = nowPrecise.truncatedTo(ChronoUnit.SECONDS) // Для сравнения дат
 
         // 3. Валидация дат
         var validFromDate: LocalDateTime? = null
@@ -97,7 +105,7 @@ class RequestService(
         } else {
             try {
                 validFromDate = LocalDateTime.parse(dto.validFrom, dateFormatter)
-                if (validFromDate.isBefore(nowPrecise)) {
+                if (validFromDate.isBefore(nowCompare)) {
                     errors["validFrom"] = "Must be in the future"
                 }
             } catch (_: Exception) {
@@ -112,7 +120,6 @@ class RequestService(
             try {
                 validToDate = LocalDateTime.parse(dto.validTo, dateFormatter)
                 if (validFromDate != null && validToDate != null) {
-                    // Сначала проверяем, что validTo позже validFrom
                     if (!validToDate.isAfter(validFromDate)) {
                         errors["validTo"] = "Must be after validFrom"
                     } else if (validToDate.toLocalDate() != validFromDate.toLocalDate()) {
