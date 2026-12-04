@@ -20,7 +20,7 @@ class RequestService(
 
     private fun normalizeText(input: String?): String? {
         if (input == null) return null
-        return input.trim().ifEmpty { null }
+        return input.trim().replace(Regex("\\s+"), " ").ifEmpty { null }
     }
     private fun getStaffByCode(code: String): Staff {
         if (!codeRegex.matches(code)) {
@@ -108,10 +108,10 @@ class RequestService(
                 validToDate = LocalDateTime.parse(dto.validTo, dateFormatter)
                 // Проверяем только если обе даты успешно распарсились
                 if (validFromDate != null && validToDate != null) {
-                    if (!validToDate.isAfter(validFromDate)) {
-                        errors["validTo"] = "Must be after validFrom"
-                    } else if (validToDate.toLocalDate() != validFromDate.toLocalDate()) {
+                    if (validToDate.toLocalDate() != validFromDate.toLocalDate()) {
                         errors["validTo"] = "Must be same day"
+                    } else if (!validToDate.isAfter(validFromDate)) {
+                        errors["validTo"] = "Must be after validFrom"
                     }
                 }
             } catch (_: Exception) {
